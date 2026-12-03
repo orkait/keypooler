@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -67,6 +68,57 @@ func ownServer(t *testing.T) (*ownStore, http.Handler) {
 	s := authServer(&store.consumerDB)
 	s.DB, s.Pool, s.Sealer, s.Usage = store, pool, sealer, writeback.New(nil, zerolog.Nop())
 	return store, NewRouter(s)
+}
+
+type liveStore struct {
+	ownStore
+	keys []*db.Key
+}
+
+func (l *liveStore) GetAllKeys(context.Context) ([]*db.Key, error) { return l.keys, nil }
+
+func (l *liveStore) CreateKey(_ context.Context, key *db.Key, _ []*db.KeySecret) error {
+	l.keys = append(l.keys, key)
+	return nil
+}
+
+func (l *liveStore) DeleteKey(_ context.Context, id string) error {
+	kept := l.keys[:0]
+	for _, key := range l.keys {
+		if key.ID != id {
+			kept = append(kept, key)
+		}
+	}
+	l.keys = kept
+	return nil
+}
+
+func TestAKeyAddedOrRemovedByAConsumerIsDrawnOrGoneAtOnce(t *testing.T) {
+	store := &liveStore{ownStore: ownStore{consumerDB: consumerDB{active: true}}}
+	sealer, _ := crypto.NewSealer("", "")
+	pool, err := keypool.NewManager(store, sealer, writeback.New(nil, zerolog.Nop()), zerolog.Nop())
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := authServer(&store.consumerDB)
+	s.DB, s.Pool, s.Sealer, s.Usage = store, pool, sealer, writeback.New(nil, zerolog.Nop())
+	h := NewRouter(s)
+
+	w := call(h, http.MethodPost, "/own/keys", consumerToken, `{"name":"n","key":"fresh","tier":"ctf"}`)
+	var added addedKey
+	_ = json.Unmarshal(w.Body.Bytes(), &added)
+	draw := func() *httptest.ResponseRecorder {
+		return call(h, http.MethodGet, "/key/"+added.ID+"?feature=ctf_apify", consumerToken, "")
+	}
+	if w := draw(); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "fresh") {
+		t.Fatalf("a key just added answered %d %s", w.Code, w.Body)
+	}
+	if w := call(h, http.MethodDelete, "/own/keys/"+added.ID, consumerToken, ""); w.Code != http.StatusOK {
+		t.Fatalf("delete answered %d", w.Code)
+	}
+	if w := draw(); w.Code != http.StatusNotFound {
+		t.Fatalf("a key just removed answered %d", w.Code)
+	}
 }
 
 func TestAConsumerSeesAndChangesKeysOnlyInTheTiersItWasGranted(t *testing.T) {
