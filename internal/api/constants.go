@@ -27,6 +27,8 @@ const (
 	msgInvalidJSON   = "invalid JSON: "
 	msgDatabaseError = "database error"
 	msgTierNotFound  = "tier not found: "
+	msgOutOfScope    = "key is outside your scope"
+	msgTierOutside   = "tier is outside your scope: "
 
 	errAdminCannotDraw = "the admin token manages keys but cannot read them; draw with a consumer token"
 )

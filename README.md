@@ -169,6 +169,8 @@ curl localhost:8080/key?feature=firecrawl_scrape -H "Authorization: Bearer <cons
 | `GET` | `/key?feature=X` | consumer | draw a rotated key for a feature; the admin token gets `403` |
 | `GET` | `/key/{id}?feature=X` | consumer | serve one named key for a feature, for a caller that must stay on the key an account was set up with; scope, rate limit and usage apply as on a draw; `404` unknown id, `403` out of scope or feature not on its tier, `429` exhausted |
 | `POST` | `/key/{id}/exhausted` | admin **or** consumer | report a key the provider refused; body `{"until": RFC3339}`, the key is skipped until then and serves again on its own |
+| `GET` `POST` | `/own/keys` | consumer | list or add keys, only in the tiers the consumer is granted; values are never listed, adding to another tier is `403` |
+| `DELETE` | `/own/keys/{id}` | consumer | remove a key in one of the consumer's tiers; any other key is `403` |
 | `POST` | `/key/{id}/spend` | admin **or** consumer | report what a call cost; body `{"amount": 0.0123, "unit": "usd", "request_id": "..."}`, answers `spent`, `remaining`, `resets_at`; a repeated `request_id` is not counted twice, a unit other than the budget's is `409` |
 | `GET` `POST` `PATCH` | `/admin/tiers` | admin | list / create / update tier features |
 | `DELETE` | `/admin/tiers/{name}` | admin | remove a tier with its features and scopes; `409` while any key still uses it |

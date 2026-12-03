@@ -158,6 +158,11 @@ func (s *Server) AddKey(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	s.storeKey(w, r, k, tier)
+}
+
+func (s *Server) storeKey(w http.ResponseWriter, r *http.Request, k newKey, tier *db.Tier) {
+	ctx := r.Context()
 	key, secrets, err := s.sealedRows(k, tier.ID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to seal key")
@@ -191,14 +196,20 @@ func (s *Server) reload(after string) {
 }
 
 func (s *Server) ListKeys(w http.ResponseWriter, r *http.Request) {
-	statuses := s.Pool.GetHealthStatus()
-	listed := make([]listedKey, len(statuses))
-	for i, ks := range statuses {
+	writeJSON(w, http.StatusOK, s.listedKeys(func(string) bool { return true }))
+}
+
+func (s *Server) listedKeys(keep func(tierID string) bool) []listedKey {
+	listed := []listedKey{}
+	for _, ks := range s.Pool.GetHealthStatus() {
+		if !keep(ks.TierID) {
+			continue
+		}
 		usage := make(map[string]rateUsage, len(ks.Usage))
 		for feature, info := range ks.Usage {
 			usage[feature] = rateUsage{Used: info.Used, Limit: info.Limit, WindowSeconds: info.WindowSeconds}
 		}
-		listed[i] = listedKey{
+		listed = append(listed, listedKey{
 			ID:             ks.ID,
 			Name:           ks.Name,
 			TierID:         ks.TierID,
@@ -215,9 +226,9 @@ func (s *Server) ListKeys(w http.ResponseWriter, r *http.Request) {
 			Metadata:       ks.Metadata,
 			SecretNames:    ks.SecretNames,
 			Usage:          usage,
-		}
+		})
 	}
-	writeJSON(w, http.StatusOK, listed)
+	return listed
 }
 
 func (s *Server) ExhaustKey(w http.ResponseWriter, r *http.Request) {
@@ -252,7 +263,7 @@ func (s *Server) keyInScope(w http.ResponseWriter, caller keyCaller, id string) 
 		return false
 	}
 	if caller.allowedTierIDs != nil && !caller.allowedTierIDs[tierID] {
-		writeError(w, http.StatusForbidden, "key is outside your scope")
+		writeError(w, http.StatusForbidden, msgOutOfScope)
 		return false
 	}
 	return true

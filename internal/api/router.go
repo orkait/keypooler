@@ -10,6 +10,9 @@ func NewRouter(srv *Server) http.Handler {
 	mux.HandleFunc("GET /key/{id}", srv.GetKeyByID)
 	mux.HandleFunc("POST /key/{id}/exhausted", srv.ExhaustKey)
 	mux.HandleFunc("POST /key/{id}/spend", srv.ReportSpend)
+	mux.HandleFunc("GET /own/keys", srv.ListOwnKeys)
+	mux.HandleFunc("POST /own/keys", srv.AddOwnKey)
+	mux.HandleFunc("DELETE /own/keys/{id}", srv.DeleteOwnKey)
 
 	authorized := AdminAuth(srv.AdminToken, srv.Logger)
 	admin := func(h http.HandlerFunc) http.Handler { return authorized(srv.Auth.clearAfterWrite(h)) }
