@@ -42,7 +42,7 @@ func writeError(w http.ResponseWriter, status int, message string) {
 }
 
 func decodeBody(w http.ResponseWriter, r *http.Request, dst any) bool {
-	r.Body = http.MaxBytesReader(nil, r.Body, maxBodySize)
+	r.Body = http.MaxBytesReader(nil, r.Body, MaxBodySize)
 	if err := json.NewDecoder(r.Body).Decode(dst); err != nil {
 		writeError(w, http.StatusBadRequest, msgInvalidJSON+err.Error())
 		return false

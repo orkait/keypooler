@@ -1,5 +1,5 @@
-# Build stage - pure Go, CGO-free. Go 1.25 matches the go.mod directive.
-FROM golang:1.25-bookworm AS builder
+# Build stage - pure Go, CGO-free. Go 1.26 matches the go.mod directive.
+FROM golang:1.26-bookworm AS builder
 
 WORKDIR /app
 

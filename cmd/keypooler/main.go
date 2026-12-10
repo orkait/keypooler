@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -19,6 +18,8 @@ import (
 	"github.com/orkait/keypooler/internal/writeback"
 
 	"github.com/rs/zerolog"
+	"github.com/valyala/fasthttp"
+	"github.com/valyala/fasthttp/fasthttpadaptor"
 )
 
 func main() {
@@ -126,19 +127,23 @@ func startRetention(store *db.PostgresAdapter, logger zerolog.Logger) func() {
 }
 
 func serveUntilSignalled(handler http.Handler, logger zerolog.Logger) {
-	server := &http.Server{
-		Addr:         config.Addr,
-		Handler:      handler,
-		ReadTimeout:  config.ReadTimeout,
-		WriteTimeout: config.WriteTimeout,
-		IdleTimeout:  config.IdleTimeout,
+	server := &fasthttp.Server{
+		Handler:               fasthttpadaptor.NewFastHTTPHandler(handler),
+		ReadTimeout:           config.ReadTimeout,
+		WriteTimeout:          config.WriteTimeout,
+		IdleTimeout:           config.IdleTimeout,
+		ReadBufferSize:        config.ReadBufferSize,
+		WriteBufferSize:       config.WriteBufferSize,
+		MaxRequestBodySize:    api.MaxBodySize,
+		ReduceMemoryUsage:     true,
+		NoDefaultServerHeader: true,
 	}
 	signalled, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
 	go func() {
 		logger.Info().Str("addr", config.Addr).Msg("HTTP server listening")
-		if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		if err := server.ListenAndServe(config.Addr); err != nil {
 			logger.Fatal().Err(err).Msg("HTTP server error")
 		}
 	}()
@@ -147,7 +152,7 @@ func serveUntilSignalled(handler http.Handler, logger zerolog.Logger) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), config.ShutdownTimeout)
 	defer cancel()
-	if err := server.Shutdown(ctx); err != nil {
+	if err := server.ShutdownWithContext(ctx); err != nil {
 		logger.Error().Err(err).Msg("HTTP server shutdown error")
 	}
 }

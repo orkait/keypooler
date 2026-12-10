@@ -7,7 +7,7 @@ const (
 	exhaustedEvent        = "exhausted"
 	adminConsumerID       = "admin"
 	consumerTokenBytes    = 32
-	maxBodySize           = 1 << 20
+	MaxBodySize           = 1 << 20
 
 	pathID       = "id"
 	pathName     = "name"
