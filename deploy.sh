@@ -17,7 +17,7 @@ aws s3 cp --only-show-errors --profile "$profile" --region "$region" "$out/$serv
 aws ssm put-parameter --profile "$profile" --region "$region" --name "/orkait/prod/$service/VERSION" --type String --value "$version" --overwrite >/dev/null
 
 instance=$(aws ec2 describe-instances --profile "$profile" --region "$region" \
-  --filters Name=tag:Name,Values=platform Name=instance-state-name,Values=running \
+  --filters Name=tag:Name,Values=platform-keypooler-prod Name=instance-state-name,Values=running \
   --query 'Reservations[0].Instances[0].InstanceId' --output text)
 command=$(aws ssm send-command --profile "$profile" --region "$region" --instance-ids "$instance" \
   --document-name AWS-RunShellScript --parameters "commands=/usr/local/bin/platform-update $service" \
