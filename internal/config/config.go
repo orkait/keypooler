@@ -18,6 +18,8 @@ const (
 	WriteTimeout     = 30 * time.Second
 	IdleTimeout      = 120 * time.Second
 	ShutdownTimeout  = 30 * time.Second
+	ReadBufferSize   = 4 << 10
+	WriteBufferSize  = 1 << 10
 	MaxDBConns       = 4
 	EventRetention   = 90 * 24 * time.Hour
 	PrunePeriod      = 24 * time.Hour
