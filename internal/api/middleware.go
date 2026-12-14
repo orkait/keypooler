@@ -22,7 +22,7 @@ func AdminAuth(token string, logger zerolog.Logger) func(http.Handler) http.Hand
 				return
 			}
 			if subtle.ConstantTimeCompare([]byte(presented), []byte(token)) != 1 {
-				logger.Warn().Str("remote_addr", r.RemoteAddr).Msg("unauthorized admin access attempt")
+				logger.Warn().Ctx(r.Context()).Str("remote_addr", r.RemoteAddr).Msg("unauthorized admin access attempt")
 				writeError(w, http.StatusUnauthorized, "invalid admin token")
 				return
 			}
@@ -69,12 +69,12 @@ func (s *Server) identify(w http.ResponseWriter, r *http.Request) (keyCaller, bo
 	}
 	caller, found, err := s.consumerCaller(r.Context(), hashToken(token))
 	if err != nil {
-		s.Logger.Error().Err(err).Msg("consumer lookup failed")
+		s.Logger.Error().Ctx(r.Context()).Err(err).Msg("consumer lookup failed")
 		writeError(w, http.StatusInternalServerError, "auth lookup failed")
 		return keyCaller{}, false
 	}
 	if !found {
-		s.Logger.Warn().Str("remote_addr", r.RemoteAddr).Msg("unauthorized /key access attempt")
+		s.Logger.Warn().Ctx(r.Context()).Str("remote_addr", r.RemoteAddr).Msg("unauthorized /key access attempt")
 		writeError(w, http.StatusUnauthorized, "invalid token")
 		return keyCaller{}, false
 	}

@@ -201,7 +201,7 @@ curl localhost:8080/key?feature=firecrawl_scrape -H "Authorization: Bearer <cons
 
 Everything else is a constant in `internal/config`: listen on `:8080`, 4 database connections (the serve path uses none), HTTP timeouts 30/30/120 s and a 30 s shutdown, JSON logs at info.
 
-With an endpoint set, keypooler reports as service `keypooler` in namespace `orkait`: a server span per request named by its route (`GET /key`), `/health` left out, a caller's `traceparent` continued, and `orkait.caller.project` set to the consumer's name (or `admin`) once its token is resolved; a span per Postgres statement; every log line as an OTLP record (stdout unchanged); HTTP and Go runtime metrics. A failed start is logged and keypooler serves without telemetry.
+With an endpoint set, keypooler reports as service `keypooler` in namespace `orkait`: a server span per request named by its route (`GET /key`), `/health` left out, a caller's `traceparent` continued, and `orkait.caller.project` set to the consumer's name (or `admin`) once its token is resolved; a span per Postgres statement; every log line as an OTLP record, and a request's own lines (refused tokens, a key that would not open) on that request's trace through `telemetry.Traced` (stdout gains `trace_id` and `span_id` on those lines only); HTTP and Go runtime metrics. A failed start is logged and keypooler serves without telemetry.
 </details>
 
 ## 🗂️ Project structure

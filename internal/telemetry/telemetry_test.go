@@ -7,6 +7,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/rs/zerolog"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/log"
@@ -122,5 +123,39 @@ func TestALogLineBecomesARecordWithItsLevelAndFields(t *testing.T) {
 	})
 	if fields["tier"] != "tavily" {
 		t.Fatalf("attributes %v, want tier=tavily", fields)
+	}
+}
+
+func TestALogLineUnderARequestJoinsItsTrace(t *testing.T) {
+	t.Parallel()
+	_, request := sdktrace.NewTracerProvider().Tracer(scope).Start(t.Context(), routeDraw)
+	defer request.End()
+	cases := map[string]struct {
+		ctx  context.Context
+		want trace.TraceID
+	}{
+		"logged under a request":   {ctx: trace.ContextWithSpan(t.Context(), request), want: request.SpanContext().TraceID()},
+		"logged outside a request": {ctx: t.Context()},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			store := &kept{}
+			writer := (&Telemetry{logs: sdklog.NewLoggerProvider(sdklog.WithProcessor(store))}).Writer()
+			logger := zerolog.New(writer).Hook(Traced{})
+			logger.Warn().Ctx(c.ctx).Msg("unauthorized /key access attempt")
+			if len(store.records) != 1 {
+				t.Fatalf("%d records, want 1", len(store.records))
+			}
+			if got := store.records[0].TraceID(); got != c.want {
+				t.Fatalf("trace %v, want %v", got, c.want)
+			}
+			store.records[0].WalkAttributes(func(kv attribute.KeyValue) bool {
+				if kv.Key == fieldTrace || kv.Key == fieldSpan {
+					t.Fatalf("attribute %s kept, want it carried as the record's trace", kv.Key)
+				}
+				return true
+			})
+		})
 	}
 }

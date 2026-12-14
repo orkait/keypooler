@@ -32,7 +32,7 @@ func (s *Server) GetKey(w http.ResponseWriter, r *http.Request) {
 	}
 	value, err := s.Sealer.Open(key.KeyValue)
 	if err != nil {
-		s.Logger.Error().Err(err).Str("key_id", key.ID).Msg("failed to open key value")
+		s.Logger.Error().Ctx(r.Context()).Err(err).Str("key_id", key.ID).Msg("failed to open key value")
 		writeError(w, http.StatusInternalServerError, "failed to read key")
 		return
 	}
@@ -64,7 +64,7 @@ func (s *Server) GetKeyByID(w http.ResponseWriter, r *http.Request) {
 	}
 	value, err := s.Sealer.Open(key.KeyValue)
 	if err != nil {
-		s.Logger.Error().Err(err).Str("key_id", key.ID).Msg("failed to open key value")
+		s.Logger.Error().Ctx(r.Context()).Err(err).Str("key_id", key.ID).Msg("failed to open key value")
 		writeError(w, http.StatusInternalServerError, "failed to read key")
 		return
 	}
