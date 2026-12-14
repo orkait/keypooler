@@ -196,8 +196,12 @@ curl localhost:8080/key?feature=firecrawl_scrape -H "Authorization: Bearer <cons
 | `ENCRYPTION_KEY` | *(empty = plaintext)* | 32-byte hex; when set, new writes are encrypted and plaintext keys and secrets are sealed at boot |
 | `ENCRYPTION_KEY_PREVIOUS` | *(empty)* | only while rotating: the key being replaced; its values still open and are re-sealed under `ENCRYPTION_KEY` at boot |
 | `DATABASE_URL` | *(required)* | `postgres://user:pass@host:5432/db` |
+| `TELEMETRY_ENDPOINT` | *(empty = off)* | OTLP gRPC endpoint for traces, metrics and logs (prod: `http://signoz.peopop.internal:4317`) |
+| `TELEMETRY_ENVIRONMENT` | `local` | the `deployment.environment` reported; `VERSION`, which the box's env already holds, becomes `service.version` |
 
 Everything else is a constant in `internal/config`: listen on `:8080`, 4 database connections (the serve path uses none), HTTP timeouts 30/30/120 s and a 30 s shutdown, JSON logs at info.
+
+With an endpoint set, keypooler reports as service `keypooler` in namespace `orkait`: a server span per request named by its route (`GET /key`), `/health` left out, a caller's `traceparent` continued, and `orkait.caller.project` set to the consumer's name (or `admin`) once its token is resolved; a span per Postgres statement; every log line as an OTLP record (stdout unchanged); HTTP and Go runtime metrics. A failed start is logged and keypooler serves without telemetry.
 </details>
 
 ## 🗂️ Project structure

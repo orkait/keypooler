@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/exaring/otelpgx"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -32,6 +33,7 @@ func NewPostgresAdapter(dsn string, maxConns int) (*PostgresAdapter, error) {
 	cfg.MaxConns = int32(max(maxConns, 1))
 	cfg.MinConns = minConns
 	cfg.MaxConnIdleTime = maxConnIdleTime
+	cfg.ConnConfig.Tracer = otelpgx.NewTracer()
 
 	ctx, cancel := context.WithTimeout(context.Background(), connectTimeout)
 	defer cancel()

@@ -9,6 +9,8 @@ import (
 	"strings"
 
 	"github.com/rs/zerolog"
+
+	"github.com/orkait/keypooler/internal/telemetry"
 )
 
 func AdminAuth(token string, logger zerolog.Logger) func(http.Handler) http.Handler {
@@ -44,17 +46,26 @@ func hashToken(token string) string {
 
 type keyCaller struct {
 	consumerID     string
+	name           string
 	allowedTierIDs map[string]bool
 }
 
 func (s *Server) resolveKeyCaller(w http.ResponseWriter, r *http.Request) (keyCaller, bool) {
+	caller, ok := s.identify(w, r)
+	if ok {
+		telemetry.Caller(r.Context(), caller.name)
+	}
+	return caller, ok
+}
+
+func (s *Server) identify(w http.ResponseWriter, r *http.Request) (keyCaller, bool) {
 	token, ok := bearerToken(r)
 	if !ok {
 		writeError(w, http.StatusUnauthorized, "missing or malformed authorization header")
 		return keyCaller{}, false
 	}
 	if subtle.ConstantTimeCompare([]byte(token), []byte(s.AdminToken)) == 1 {
-		return keyCaller{consumerID: adminConsumerID}, true
+		return keyCaller{consumerID: adminConsumerID, name: adminConsumerID}, true
 	}
 	caller, found, err := s.consumerCaller(r.Context(), hashToken(token))
 	if err != nil {
@@ -98,7 +109,7 @@ func (s *Server) consumerCaller(ctx context.Context, tokenHash string) (keyCalle
 	for _, id := range scopeIDs {
 		allowed[id] = true
 	}
-	caller := keyCaller{consumerID: consumer.ID, allowedTierIDs: allowed}
+	caller := keyCaller{consumerID: consumer.ID, name: consumer.Name, allowedTierIDs: allowed}
 	s.Auth.put(tokenHash, caller)
 	return caller, true, nil
 }
