@@ -7,15 +7,30 @@ import (
 	"io"
 	"time"
 
+	"github.com/rs/zerolog"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/log"
+	"go.opentelemetry.io/otel/trace"
 )
 
 const (
 	fieldLevel   = "level"
 	fieldMessage = "message"
 	fieldTime    = "time"
+	fieldTrace   = "trace_id"
+	fieldSpan    = "span_id"
 )
+
+var carried = map[string]bool{fieldLevel: true, fieldMessage: true, fieldTime: true, fieldTrace: true, fieldSpan: true}
+
+type Traced struct{}
+
+func (Traced) Run(e *zerolog.Event, _ zerolog.Level, _ string) {
+	span := trace.SpanContextFromContext(e.GetCtx())
+	if span.IsValid() {
+		e.Str(fieldTrace, span.TraceID().String()).Str(fieldSpan, span.SpanID().String())
+	}
+}
 
 var severities = map[string]log.Severity{
 	"trace": log.SeverityTrace,
@@ -51,13 +66,27 @@ func (e exported) Write(line []byte) (int, error) {
 	message, _ := fields[fieldMessage].(string)
 	record.SetBody(attribute.StringValue(message))
 	for key, value := range fields {
-		if key == fieldLevel || key == fieldMessage || key == fieldTime {
+		if carried[key] {
 			continue
 		}
 		record.AddAttributes(attributeOf(key, value))
 	}
-	e.logger.Emit(context.Background(), record)
+	e.logger.Emit(trace.ContextWithSpanContext(context.Background(), spanOf(fields)), record)
 	return len(line), nil
+}
+
+func spanOf(fields map[string]any) trace.SpanContext {
+	traceHex, _ := fields[fieldTrace].(string)
+	spanHex, _ := fields[fieldSpan].(string)
+	traceID, err := trace.TraceIDFromHex(traceHex)
+	if err != nil {
+		return trace.SpanContext{}
+	}
+	spanID, err := trace.SpanIDFromHex(spanHex)
+	if err != nil {
+		return trace.SpanContext{}
+	}
+	return trace.NewSpanContext(trace.SpanContextConfig{TraceID: traceID, SpanID: spanID, TraceFlags: trace.FlagsSampled})
 }
 
 func attributeOf(key string, value any) attribute.KeyValue {

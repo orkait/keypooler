@@ -39,7 +39,7 @@ func main() {
 	if err != nil {
 		logger.Error().Err(err).Msg(telemetryDegraded)
 	}
-	logger = logger.Output(zerolog.MultiLevelWriter(os.Stdout, observed.Writer()))
+	logger = logger.Output(zerolog.MultiLevelWriter(os.Stdout, observed.Writer())).Hook(telemetry.Traced{})
 	defer flush(observed, logger)
 	logger.Info().Msg("starting keypooler")
 
