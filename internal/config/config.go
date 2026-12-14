@@ -1,6 +1,7 @@
 package config
 
 import (
+	"cmp"
 	"errors"
 	"os"
 	"strings"
@@ -12,6 +13,9 @@ const (
 	envDatabaseURL           = "DATABASE_URL"
 	envEncryptionKey         = "ENCRYPTION_KEY"
 	envPreviousEncryptionKey = "ENCRYPTION_KEY_PREVIOUS"
+	envTelemetry             = "TELEMETRY_ENDPOINT"
+	envEnvironment           = "TELEMETRY_ENVIRONMENT"
+	envVersion               = "VERSION"
 
 	Addr             = ":8080"
 	ReadTimeout      = 30 * time.Second
@@ -31,6 +35,13 @@ const (
 	MigrationsDir    = "./migrations"
 )
 
+const (
+	defaultEnvironment = "local"
+	unknownRevision    = "unknown"
+	telemetrySample    = 1.0
+	telemetryFlush     = 5 * time.Second
+)
+
 var postgresSchemes = []string{"postgres://", "postgresql://"}
 
 var (
@@ -43,6 +54,15 @@ type Config struct {
 	EncryptionKey         string
 	PreviousEncryptionKey string
 	AdminToken            string
+	Telemetry             Telemetry
+}
+
+type Telemetry struct {
+	Endpoint     string
+	Environment  string
+	Revision     string
+	SampleRatio  float64
+	FlushTimeout time.Duration
 }
 
 func Load() (*Config, error) {
@@ -51,6 +71,13 @@ func Load() (*Config, error) {
 		EncryptionKey:         os.Getenv(envEncryptionKey),
 		PreviousEncryptionKey: os.Getenv(envPreviousEncryptionKey),
 		AdminToken:            os.Getenv(envAdminToken),
+		Telemetry: Telemetry{
+			Endpoint:     os.Getenv(envTelemetry),
+			Environment:  cmp.Or(os.Getenv(envEnvironment), defaultEnvironment),
+			Revision:     cmp.Or(os.Getenv(envVersion), unknownRevision),
+			SampleRatio:  telemetrySample,
+			FlushTimeout: telemetryFlush,
+		},
 	}
 	if cfg.AdminToken == "" {
 		return nil, ErrNoAdminToken

@@ -15,11 +15,17 @@ import (
 	"github.com/orkait/keypooler/internal/crypto"
 	"github.com/orkait/keypooler/internal/db"
 	"github.com/orkait/keypooler/internal/keypool"
+	"github.com/orkait/keypooler/internal/telemetry"
 	"github.com/orkait/keypooler/internal/writeback"
 
 	"github.com/rs/zerolog"
 	"github.com/valyala/fasthttp"
 	"github.com/valyala/fasthttp/fasthttpadaptor"
+)
+
+const (
+	telemetryDegraded  = "telemetry degraded; serving without it"
+	telemetryUnflushed = "telemetry not flushed"
 )
 
 func main() {
@@ -29,6 +35,12 @@ func main() {
 		os.Exit(1)
 	}
 	logger := zerolog.New(os.Stdout).Level(zerolog.InfoLevel).With().Timestamp().Logger()
+	observed, err := telemetry.Start(context.Background(), cfg.Telemetry)
+	if err != nil {
+		logger.Error().Err(err).Msg(telemetryDegraded)
+	}
+	logger = logger.Output(zerolog.MultiLevelWriter(os.Stdout, observed.Writer()))
+	defer flush(observed, logger)
 	logger.Info().Msg("starting keypooler")
 
 	store := openStore(cfg, logger)
@@ -62,7 +74,7 @@ func main() {
 		Sealer:     sealer,
 		Logger:     logger,
 	})
-	serveUntilSignalled(handler, logger)
+	serveUntilSignalled(telemetry.Handler(handler), logger)
 	stopRetention()
 	stopBalances()
 	stopWriteback()
@@ -124,6 +136,12 @@ func startRetention(store *db.PostgresAdapter, logger zerolog.Logger) func() {
 			}
 		}
 	})
+}
+
+func flush(observed *telemetry.Telemetry, logger zerolog.Logger) {
+	if err := observed.Shutdown(context.Background()); err != nil {
+		logger.Warn().Err(err).Msg(telemetryUnflushed)
+	}
 }
 
 func serveUntilSignalled(handler http.Handler, logger zerolog.Logger) {
